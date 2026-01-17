@@ -137,7 +137,7 @@ class GetBudgetsInput(BaseModel):
         "openWorldHint": True
     }
 )
-def ynab_get_budgets(params: GetBudgetsInput) -> str:
+def ynab_get_budgets(params: GetBudgetsInput = GetBudgetsInput()) -> str:
     """List all budgets the user has access to.
 
     Returns budget names and IDs. Use the budget_id in other tools.
@@ -929,6 +929,9 @@ def ynab_update_transactions_batch(params: UpdateTransactionsBatchInput) -> str:
     Each transaction in the list must have an 'id' and at least one field to update.
     """
     try:
+        if not params.transactions:
+            return json.dumps({"error": "No transactions provided"}, indent=2)
+
         with get_api_client() as api_client:
             api = ynab.TransactionsApi(api_client)
 
