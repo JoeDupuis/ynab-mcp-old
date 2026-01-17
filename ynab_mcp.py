@@ -890,6 +890,80 @@ def ynab_update_transaction(params: UpdateTransactionInput) -> str:
         return handle_api_error(e)
 
 
+class TransactionUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    id: str = Field(..., description="Transaction ID to update", min_length=1)
+    category_id: Optional[str] = Field(None, description="New category ID")
+    payee_id: Optional[str] = Field(None, description="New payee ID")
+    payee_name: Optional[str] = Field(None, description="New payee name")
+    memo: Optional[str] = Field(None, description="New memo", max_length=200)
+    cleared: Optional[str] = Field(None, description="New cleared status: 'cleared', 'uncleared', or 'reconciled'")
+    approved: Optional[bool] = Field(None, description="New approved status")
+    flag_color: Optional[str] = Field(None, description="Flag color: 'red', 'orange', 'yellow', 'green', 'blue', 'purple', or null to clear")
+
+
+class UpdateTransactionsBatchInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    budget_id: str = Field(..., description="The budget ID", min_length=1)
+    transactions: list[TransactionUpdate] = Field(
+        ...,
+        description="List of transaction updates. Each must have 'id' and at least one field to update.",
+        min_length=1
+    )
+
+
+@mcp.tool(
+    name="ynab_update_transactions_batch",
+    annotations={
+        "title": "Batch Update Transactions",
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True
+    }
+)
+def ynab_update_transactions_batch(params: UpdateTransactionsBatchInput) -> str:
+    """Update multiple transactions at once.
+
+    Useful for bulk categorization, approval, or other batch operations.
+    Each transaction in the list must have an 'id' and at least one field to update.
+    """
+    try:
+        with get_api_client() as api_client:
+            api = ynab.TransactionsApi(api_client)
+
+            txn_updates = []
+            for t in params.transactions:
+                update = {"id": t.id}
+                if t.category_id is not None:
+                    update["category_id"] = t.category_id
+                if t.payee_id is not None:
+                    update["payee_id"] = t.payee_id
+                if t.payee_name is not None:
+                    update["payee_name"] = t.payee_name
+                if t.memo is not None:
+                    update["memo"] = t.memo
+                if t.cleared is not None:
+                    update["cleared"] = t.cleared
+                if t.approved is not None:
+                    update["approved"] = t.approved
+                if t.flag_color is not None:
+                    update["flag_color"] = t.flag_color if t.flag_color != "null" else None
+                txn_updates.append(ynab.SaveTransactionWithIdOrImportId(**update))
+
+            data = ynab.PatchTransactionsWrapper(transactions=txn_updates)
+            api.update_transactions(params.budget_id, data)
+
+            return json.dumps({
+                "success": True,
+                "updated_count": len(txn_updates),
+                "message": f"Updated {len(txn_updates)} transactions"
+            }, indent=2, default=str)
+
+    except Exception as e:
+        return handle_api_error(e)
+
+
 class SearchTransactionsInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     budget_id: str = Field(..., description="The budget ID", min_length=1)
