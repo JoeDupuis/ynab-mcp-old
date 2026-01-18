@@ -722,6 +722,38 @@ def ynab_get_transaction(params: GetTransactionInput) -> str:
         return handle_api_error(e)
 
 
+class DeleteTransactionInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    budget_id: str = Field(..., description="The budget ID", min_length=1)
+    transaction_id: str = Field(..., description="The transaction ID to delete", min_length=1)
+
+
+@mcp.tool(
+    name="ynab_delete_transaction",
+    annotations={
+        "title": "Delete Transaction",
+        "readOnlyHint": False,
+        "destructiveHint": True,
+        "idempotentHint": True,
+        "openWorldHint": True
+    }
+)
+def ynab_delete_transaction(params: DeleteTransactionInput) -> str:
+    """Delete a transaction. This action cannot be undone."""
+    try:
+        with get_api_client() as api_client:
+            api = ynab.TransactionsApi(api_client)
+            response = api.delete_transaction(params.budget_id, params.transaction_id)
+            transaction = transform_transaction(response.data.transaction.to_dict())
+            return json.dumps({
+                "success": True,
+                "deleted_transaction": transaction
+            }, indent=2, default=str)
+
+    except Exception as e:
+        return handle_api_error(e)
+
+
 class CreateTransactionInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     budget_id: str = Field(..., description="The budget ID", min_length=1)
