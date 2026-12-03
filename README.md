@@ -1,4 +1,9 @@
-# YNAB MCP
+# YNAB MCP — DEPRECATED, DO NOT USE
+
+> **This project is abandoned and unused.** The YNAB MCP server actually in
+> use is the one built into the Ruby CLI at `~/workspace/ynab-cli`
+> (configured as `ynab mcp` in `claude_desktop_config.json`). Extend that
+> one, not this.
 
 MCP server for [YNAB (You Need A Budget)](https://www.ynab.com/) API.
 
